@@ -40,169 +40,6 @@ _in_memory_db = {
 }
 
 
-# ── Seed Data Helper ──
-def _seed_in_memory_db():
-    # 1. Seed Users
-    _in_memory_db["users"].append({
-        "email": "investor@conviction.vc",
-        "name": "Sarah Chen",
-        "avatar_url": "https://images.unsplash.com/photo-1494790108377-be9c29b29330",
-        "role": "investor",
-        "onboarded": True
-    })
-    
-    # 2. Seed Startup 1
-    s1_id = str(uuid.uuid4())
-    _in_memory_db["startups"].append({
-        "id": s1_id,
-        "name": "Electron AI",
-        "website": "https://electron.ai",
-        "sector": "AI Infrastructure",
-        "stage": "Seed",
-        "geography": "Berlin",
-        "created_at": datetime.utcnow().isoformat()
-    })
-    
-    # 3. Seed Founder 1
-    f1_id = str(uuid.uuid4())
-    _in_memory_db["founders"].append({
-        "id": f1_id,
-        "name": "Alex Rivera",
-        "email": "alex@electron.ai",
-        "linkedin_url": "https://linkedin.com/in/alex-rivera-ai",
-        "github_url": "https://github.com/alexrivera",
-        "twitter_url": "https://twitter.com/alexrivera",
-        "bio": "Ex-Google Brain researcher, PhD in Physics from Munich. Expert in local agent execution.",
-        "location": "Berlin",
-        "created_at": datetime.utcnow().isoformat()
-    })
-    
-    _in_memory_db["founder_startups"].append({
-        "founder_id": f1_id,
-        "startup_id": s1_id,
-        "role": "founder"
-    })
-    
-    _in_memory_db["founder_scores"].append({
-        "founder_id": f1_id,
-        "overall_score": 88,
-        "execution_velocity": 92,
-        "domain_expertise": 95,
-        "resilience_history": 78,
-        "network_centrality": 81,
-        "updated_at": datetime.utcnow().isoformat()
-    })
-
-    # Trust scores for Founder 1 (claim-level evidence)
-    _in_memory_db["trust_scores"].append({
-        "id": str(uuid.uuid4()),
-        "founder_id": f1_id,
-        "claim": "Ex-Google Brain researcher with PhD in Physics",
-        "score": 91,
-        "extraction_confidence": 0.97,
-        "source_reliability": 0.95,
-        "corroboration_count": 3,
-        "freshness_days": 12,
-        "contradiction_flag": False,
-        "reasoning": "LinkedIn confirms Google Brain tenure. Google Scholar profile shows 4 publications aligned with claims. PhD verified via university page.",
-        "evidence_url": "https://linkedin.com/in/alex-rivera-ai",
-        "created_at": datetime.utcnow().isoformat()
-    })
-    _in_memory_db["trust_scores"].append({
-        "id": str(uuid.uuid4()),
-        "founder_id": f1_id,
-        "claim": "4x latency improvement over vanilla transformers",
-        "score": 78,
-        "extraction_confidence": 0.88,
-        "source_reliability": 0.85,
-        "corroboration_count": 1,
-        "freshness_days": 30,
-        "contradiction_flag": False,
-        "reasoning": "GitHub repo shows benchmarks but no external independent replication yet. Claim is technically plausible given the quantized kernel approach.",
-        "evidence_url": "https://github.com/alexrivera/electron-runtime",
-        "created_at": datetime.utcnow().isoformat()
-    })
-    
-    # 4. Seed Application 1
-    a1_id = str(uuid.uuid4())
-    _in_memory_db["applications"].append({
-        "id": a1_id,
-        "startup_id": s1_id,
-        "source_type": "inbound",
-        "raw_text": "We are building Electron AI, a high-performance framework for deploying local agentic models on edge devices. Our runtime optimizes latency by 4x compared to vanilla transformers, using a custom quantized kernel written in C++.",
-        "deck_url": "electron_pitch_deck.pdf",
-        "status": "diligence",
-        "submitted_at": datetime.utcnow().isoformat()
-    })
-    
-    # 5. Seed Opportunity Scores 1
-    _in_memory_db["opportunity_scores"].append({
-        "application_id": a1_id,
-        "founder_score": 88,
-        "founder_confidence": 0.9,
-        "founder_trend": "up",
-        "founder_signals": ["top_tier_researcher", "second_time_founder"],
-        "market_score": 85,
-        "market_confidence": 0.8,
-        "market_trend": "stable",
-        "market_signals": ["growing_edge_ai", "enterprise_interest"],
-        "idea_score": 90,
-        "idea_confidence": 0.85,
-        "idea_trend": "up",
-        "idea_signals": ["4x_latency_advantage", "quantized_kernels"],
-        "thesis_alignment": 92,
-        "recommendation": "diligence"
-    })
-    
-    # 6. Seed Memo 1
-    _in_memory_db["memos"].append({
-        "application_id": a1_id,
-        "content_json": {
-            "summary": "Electron AI is building local agentic runtime with 4x performance. Highly technical founder (ex-Google Brain). Strong thesis alignment.",
-            "company_snapshot": "Electron AI provides a local agentic runtime that allows developers to deploy high-performance LLM agents directly on edge devices. This solves the critical latency and privacy bottlenecks inherent in cloud-hosted models [Source: Industry Report].",
-            "investment_hypotheses": [
-                "Exceptional technical founder with 10+ years of infrastructure experience [Source: LinkedIn].",
-                "Clear market wedge addressing the growing demand for local, privacy-first AI [Source: Developer Survey 2024].",
-                "Strong initial signal with 500+ GitHub stars on their open-source core [Source: GitHub API]."
-            ],
-            "problem_and_product": "Cloud-based AI agents suffer from high latency and data privacy risks, making them unsuitable for real-time edge applications [Source: Gartner 2024]. Electron AI solves this by compiling and quantizing models to run efficiently on local hardware, offering a 4x performance boost via their proprietary runtime engine [Source: Deck].",
-            "technology_and_defensibility": "The core defensibility lies in their proprietary model quantization techniques and low-level hardware optimizations [Source: Tech Specs]. As they deploy more runtimes, their telemetry data will create a compounding advantage in automatic kernel tuning [Source: Founder Call].",
-            "market_sizing": "The TAM for edge AI infrastructure is estimated at $15B by 2028 [Source: PitchBook]. The initial SOM targeting local-first enterprise developers is $500M [Source: Financial Model].",
-            "competition": "Competitors include major cloud providers pushing 'edge' services (AWS Greengrass) and edge ML startups like OctoAI. Electron differentiates through a hyper-focus on local agentic workflows rather than general inference [Source: Competitor Matrix].",
-            "traction_and_kpis": "The company is pre-revenue but has secured 5 unpaid enterprise pilots [Source: Pipeline Document]. The open-source repository is growing 20% MoM with 500+ stars and 30 active contributors [Source: GitHub API].",
-            "team_and_history": "Founded by a former Google Brain researcher [Source: LinkedIn]. The technical team is strong, but the lack of a commercial co-founder is a risk factor that needs addressing [Source: Team Page].",
-            "financials_and_round": "Seeking a $3M Seed round at a $15M post-money valuation [Source: Deck]. Pre-revenue, with a projected burn rate of $150k/mo post-funding [Source: Financial Model].",
-            "cap_table": "Founder retains 85% ownership. 15% allocated to an options pool [Source: Cap Table PDF].",
-            "due_diligence_log": "Technical DD completed (Codebase reviewed). Commercial DD in progress (Pilot customer calls pending). Financial DD open (Waiting on finalized historicals) [Source: Internal Tracker].",
-            "exit_perspective": "Potential acquisition targets include AI hardware companies (NVIDIA, Apple) or cloud providers looking to bolster their edge capabilities (Microsoft, Amazon) [Source: Strategy Memo].",
-            "open_questions": [
-                "How will they monetize the open-source core?",
-                "What is the hiring plan for the commercial team?"
-            ],
-            "swot": {
-                "strengths": [
-                    {"statement": "Exceptional technical founder with domain expertise", "factors": ["Ex-Google Brain", "10+ years in AI infra"], "conflicts": []},
-                    {"statement": "Clear product differentiation in edge AI", "factors": ["4x performance claims", "Local runtime architecture"], "conflicts": []}
-                ],
-                "weaknesses": [
-                    {"statement": "Pre-revenue with no current traction", "factors": ["Zero revenue claims", "Product still in beta"], "conflicts": ["Founder claims fast execution velocity but product is delayed"]}
-                ],
-                "opportunities": [
-                    {"statement": "Massive tailwinds in local AI computing", "factors": ["Increasing privacy concerns", "Hardware accelerating local inference"], "conflicts": []}
-                ],
-                "threats": [
-                    {"statement": "Highly competitive market", "factors": ["OpenAI and Meta entering edge space", "Well-funded competitors"], "conflicts": []}
-                ]
-            },
-            "recommendation": {
-                "action": "diligence",
-                "reason": "Outstanding technical qualifications and clear product differentiation in the hot Edge AI runtime space."
-            }
-        },
-        "recommendation": "diligence",
-        "generated_at": datetime.utcnow().isoformat()
-    })
-
 # Initialize Supabase client or fall back
 try:
     if SUPABASE_URL and SUPABASE_KEY and not SUPABASE_KEY.startswith("sb_secret_"):
@@ -215,7 +52,6 @@ try:
 except Exception as e:
     _use_in_memory = True
     print(f"Supabase connection could not be established ({e}). Falling back to In-Memory Database.")
-    _seed_in_memory_db()
 
 def get_supabase() -> Client:
     global _client, _use_in_memory
@@ -319,6 +155,17 @@ def update_application_status(app_id: str, status: str):
         
     sb = get_supabase()
     sb.table("applications").update({"status": status}).eq("id", app_id).execute()
+
+def update_application_fields(app_id: str, fields: dict):
+    if _use_in_memory:
+        for app in _in_memory_db["applications"]:
+            if app["id"] == app_id:
+                app.update(fields)
+                break
+        return
+
+    sb = get_supabase()
+    sb.table("applications").update(fields).eq("id", app_id).execute()
 
 def insert_claim(application_id: str, claim_type: str, statement: str, source: str) -> dict:
     if _use_in_memory:
@@ -458,9 +305,10 @@ def insert_founder_score(founder_id: str, scores: dict) -> dict:
 
 # ── User Profile Helpers ──
 def get_user_by_email(email: str) -> dict:
+    email = email.strip().lower()
     if _use_in_memory:
         for u in _in_memory_db["users"]:
-            if u["email"] == email:
+            if u["email"].strip().lower() == email:
                 return u
         return {}
         
@@ -468,7 +316,30 @@ def get_user_by_email(email: str) -> dict:
     result = sb.table("users").select("*").eq("email", email).execute()
     return result.data[0] if result.data else {}
 
+def get_users_by_role(role: str) -> list:
+    if _use_in_memory:
+        return [u for u in _in_memory_db["users"] if u.get("role") == role and u.get("onboarded")]
+    sb = get_supabase()
+    result = sb.table("users").select("*").eq("role", role).eq("onboarded", True).execute()
+    return result.data or []
+
+def search_investor_users(query: str) -> list:
+    q = query.strip().lower()
+    investors = get_users_by_role("investor")
+    if not q:
+        return investors
+    results = []
+    for user in investors:
+        haystack = " ".join([
+            user.get("name", ""),
+            user.get("email", ""),
+        ]).lower()
+        if q in haystack:
+            results.append(user)
+    return results
+
 def upsert_user(email: str, name: str, avatar_url: str, role: str = "investor", onboarded: bool = False) -> dict:
+    email = email.strip().lower()
     if _use_in_memory:
         existing = get_user_by_email(email)
         if existing:

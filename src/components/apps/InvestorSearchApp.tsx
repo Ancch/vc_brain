@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Search, Filter, Star, ExternalLink, Loader2, AlertCircle, SlidersHorizontal, Globe, DollarSign, TrendingUp } from "lucide-react";
 
 const SECTORS = ["AI Infrastructure", "Developer Tools", "Enterprise SaaS", "Fintech", "HealthTech", "Climate Tech", "Cybersecurity", "EdTech"];
@@ -20,21 +20,17 @@ interface Investor {
   email?: string;
 }
 
-const MOCK_INVESTORS: Investor[] = [
-  { id: "1", name: "Sarah Chen", firm: "Lightspeed Venture Partners", bio: "Investing in bold founders building developer tools and AI infra. Ex-Google.", sectors: ["AI Infrastructure", "Developer Tools"], stages: ["Pre-Seed", "Seed"], geographies: ["North America"], check_size_min: 100000, check_size_max: 500000, portfolio_count: 23 },
-  { id: "2", name: "Marcus Taylor", firm: "a16z", bio: "Crypto-native VC at a16z. Former founder of 2 B2B SaaS exits. Love operators who've done it before.", sectors: ["Enterprise SaaS", "Fintech"], stages: ["Seed", "Series A"], geographies: ["North America", "Europe"], check_size_min: 500000, check_size_max: 2000000, portfolio_count: 47 },
-  { id: "3", name: "Priya Sharma", firm: "Sequoia Capital India", bio: "Southeast Asia & India focus. HealthTech, FinTech for the next billion users.", sectors: ["HealthTech", "Fintech"], stages: ["Pre-Seed", "Seed"], geographies: ["Asia"], check_size_min: 50000, check_size_max: 300000, portfolio_count: 18 },
-  { id: "4", name: "Lena Müller", firm: "Point Nine Capital", bio: "B2B SaaS specialist. Angel in 60+ companies. Berlin-based but investing globally.", sectors: ["Enterprise SaaS", "Developer Tools"], stages: ["Pre-Seed", "Seed"], geographies: ["Europe", "Global"], check_size_min: 200000, check_size_max: 1000000, portfolio_count: 61 },
-  { id: "5", name: "James O'Brien", firm: "GV (Google Ventures)", bio: "Climate Tech & EdTech investor. Previously scientist. Love deep tech with clear path to scale.", sectors: ["Climate Tech", "EdTech"], stages: ["Seed", "Series A"], geographies: ["North America", "Global"], check_size_min: 300000, check_size_max: 2000000, portfolio_count: 34 },
-];
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function InvestorSearchApp() {
   const [query, setQuery] = useState("");
+  const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
   const [selectedStages, setSelectedStages] = useState<string[]>([]);
   const [selectedGeos, setSelectedGeos] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [pitchModal, setPitchModal] = useState<Investor | null>(null);
   const [pitchMessage, setPitchMessage] = useState("");
   const [sentPitches, setSentPitches] = useState<Set<string>>(new Set());
@@ -43,14 +39,40 @@ export default function InvestorSearchApp() {
     setter(arr.includes(item) ? arr.filter(i => i !== item) : [...arr, item]);
   };
 
-  const filtered = MOCK_INVESTORS.filter(inv => {
-    const matchQuery = !query || inv.name.toLowerCase().includes(query.toLowerCase()) || 
-      (inv.firm || "").toLowerCase().includes(query.toLowerCase()) ||
-      (inv.bio || "").toLowerCase().includes(query.toLowerCase());
+  const searchInvestors = useCallback(async (q: string) => {
+    if (!q.trim()) { setInvestors([]); setSearchError(null); return; }
+    setLoading(true);
+    setSearchError(null);
+    try {
+      const res = await fetch(`${API}/api/sourcing/investors/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (res.ok) {
+        setInvestors(data.investors || []);
+        if ((data.investors || []).length === 0) {
+          setSearchError("No investors found. Try a different query or sign up investor accounts on the platform.");
+        }
+      } else {
+        setInvestors([]);
+        setSearchError(data.detail || "Search failed.");
+      }
+    } catch {
+      setInvestors([]);
+      setSearchError("Could not reach the backend. Run npm run dev:all to start the API server.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => searchInvestors(query), 400);
+    return () => clearTimeout(timer);
+  }, [query, searchInvestors]);
+
+  const filtered = investors.filter(inv => {
     const matchSector = selectedSectors.length === 0 || selectedSectors.some(s => inv.sectors?.includes(s));
     const matchStage = selectedStages.length === 0 || selectedStages.some(s => inv.stages?.includes(s));
     const matchGeo = selectedGeos.length === 0 || selectedGeos.some(g => inv.geographies?.includes(g));
-    return matchQuery && matchSector && matchStage && matchGeo;
+    return matchSector && matchStage && matchGeo;
   });
 
   const sendPitch = async () => {
@@ -130,6 +152,17 @@ export default function InvestorSearchApp() {
 
       {/* Results */}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 space-y-3">
+        {loading && (
+          <div className="flex items-center justify-center gap-2 text-xs text-white/40 py-8">
+            <Loader2 size={14} className="animate-spin" /> Searching live investor data...
+          </div>
+        )}
+        {searchError && !loading && (
+          <div className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 flex items-start gap-2">
+            <AlertCircle size={14} className="shrink-0 mt-0.5" />
+            {searchError}
+          </div>
+        )}
         <p className="text-xs text-white/30 mb-2">{filtered.length} investors found</p>
         {filtered.map(inv => (
           <div key={inv.id} className="bg-[#0d0d10] border border-white/5 rounded-xl p-4 hover:border-white/10 transition-all">

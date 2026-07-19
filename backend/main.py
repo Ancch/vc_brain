@@ -10,6 +10,7 @@ from routes.memo import router as memo_router
 from routes.thesis import router as thesis_router
 from routes.sourcing import router as sourcing_router
 from routes.search import router as search_router
+from routes.agents import router as agents_router
 
 app = FastAPI(
     title="VC Brain API",
@@ -33,6 +34,7 @@ app.include_router(memo_router,         prefix="/api/memo",         tags=["Memo"
 app.include_router(thesis_router,       prefix="/api/thesis",       tags=["Thesis"])
 app.include_router(sourcing_router,     prefix="/api/sourcing",     tags=["Sourcing"])
 app.include_router(search_router,       prefix="/api/search",       tags=["Search"])
+app.include_router(agents_router,       prefix="/api/agents",       tags=["Agents"])
 
 @app.get("/api/health")
 async def health():

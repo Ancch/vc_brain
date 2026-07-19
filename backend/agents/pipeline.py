@@ -219,19 +219,15 @@ def db_write_node(state: AgentState) -> AgentState:
         rec = memo_data.get("recommendation", {}).get("action", "diligence")
         db.insert_memo(app_id, memo_data, rec)
         
-        # Update App status and store web_research
-        sb = db.get_supabase()
-        sb.table("applications").update({
+        # Update App status and store web_research + cot log
+        update_fields = {
             "status": "diligence",
-            "source_detail": json.dumps(state.get("web_research", {}) or {})
-        }).eq("id", app_id).execute()
-
-        # Persist chain-of-thought log
+            "source_detail": json.dumps(state.get("web_research", {}) or {}),
+        }
         cot = state.get("cot_log") or []
         if cot:
-            sb.table("applications").update({
-                "cot_log": json.dumps(cot)
-            }).eq("id", app_id).execute()
+            update_fields["cot_log"] = json.dumps(cot)
+        db.update_application_fields(app_id, update_fields)
         
     except Exception as e:
         print(f"DB Write error: {e}")

@@ -2,6 +2,7 @@
 # VC Brain — Sourcing Routes (Outbound Sourcing & Autocomplete)
 # =============================================
 import os
+import uuid
 from fastapi import APIRouter, HTTPException, Query
 from utils.llm import get_llm_client, get_model_name
 import db
@@ -175,8 +176,10 @@ async def create_outreach_draft(data: dict):
     project_name = data.get("project_name", "your project")
     platform = data.get("platform", "web")
     description = data.get("description", "")
+    investor_name = data.get("investor_name", "Partner")
+    fund_name = data.get("fund_name", "Conviction VC")
     
-    prompt = f"""You are Sarah Chen, a partner at Conviction VC. Write a highly personalized, warm, and professional cold outreach email to a founder.
+    prompt = f"""You are {investor_name}, a partner at {fund_name}. Write a highly personalized, warm, and professional cold outreach email to a founder.
     
     Context:
     - Founder Name: {founder_name}
@@ -190,7 +193,7 @@ async def create_outreach_draft(data: dict):
     - Mention why you think it aligns with our investment thesis.
     - Keep the email under 120 words.
     - End with a low-friction call to action (e.g. asking for a 15-minute chat).
-    - Sign off as Sarah Chen, Partner at Conviction VC.
+    - Sign off as {investor_name}, Partner at {fund_name}.
     """
     
     try:
@@ -206,14 +209,13 @@ async def create_outreach_draft(data: dict):
         draft = response.choices[0].message.content.strip()
         return {"draft": draft, "founder_name": founder_name, "status": "drafted"}
     except Exception as e:
-        # Fallback draft if OpenAI API key is unavailable
         fallback_draft = (
             f"Hi {founder_name},\n\n"
             f"I came across {project_name} on {platform} and was incredibly impressed by the implementation. "
-            f"The concept of \"{description[:60]}...\" aligns directly with our investment thesis at Conviction. "
+            f"The concept of \"{description[:60]}...\" aligns directly with our investment thesis at {fund_name}. "
             f"We are actively backing early-stage technical founders building edge-optimized agentic infrastructure.\n\n"
             f"Would you be open to a 10-15 minute conversation next week to share what you're building?\n\n"
-            f"Best,\nSarah Chen\nPartner, Conviction VC"
+            f"Best,\n{investor_name}\nPartner, {fund_name}"
         )
         return {"draft": fallback_draft, "founder_name": founder_name, "status": "drafted_fallback"}
 
@@ -225,6 +227,71 @@ async def get_crunchbase_autocomplete(query: str = Query(..., min_length=1)):
         return {"results": results, "count": len(results)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/investors/search")
+async def search_investors(q: str = Query(..., min_length=1)):
+    """Real-time investor search using Tavily web search, with platform-user fallback."""
+    investors = []
+    q_clean = q.strip()
+
+    # 1. Registered investors on the platform
+    for user in db.search_investor_users(q_clean):
+        investors.append({
+            "id": user.get("email", str(uuid.uuid4())),
+            "name": user.get("name", "Investor"),
+            "firm": "Conviction Network",
+            "bio": f"Registered investor on Conviction VC Brain ({user.get('email', '')})",
+            "sectors": [],
+            "stages": ["Pre-Seed", "Seed", "Series A"],
+            "geographies": ["Global"],
+            "check_size_min": 50000,
+            "check_size_max": 500000,
+            "portfolio_count": 0,
+            "email": user.get("email", ""),
+            "source": "platform",
+        })
+
+    # 2. Live web search via Tavily when API key is configured
+    tavily_key = os.getenv("TAVILY_API_KEY", "")
+    if tavily_key:
+        try:
+            from tavily import TavilyClient
+            tavily = TavilyClient(api_key=tavily_key)
+            resp = tavily.search(
+                query=f"venture capital investor {q_clean} partner founder funding",
+                search_depth="advanced",
+                max_results=8,
+                include_raw_content=False
+            )
+            for r in resp.get("results", []):
+                title = r.get("title", "")
+                content = r.get("content", "")[:300]
+                investors.append({
+                    "id": str(uuid.uuid4()),
+                    "name": title.split("|")[0].split(" - ")[0].strip() if "|" in title or " - " in title else title.split(",")[0].strip(),
+                    "firm": title.split("|")[-1].strip() if "|" in title else (title.split(" - ")[-1].strip() if " - " in title else ""),
+                    "bio": content,
+                    "sectors": [],
+                    "stages": [],
+                    "geographies": [],
+                    "check_size_min": None,
+                    "check_size_max": None,
+                    "portfolio_count": None,
+                    "email": "",
+                    "source": "tavily",
+                })
+        except Exception as e:
+            if not investors:
+                return {"investors": [], "count": 0, "error": str(e)}
+
+    return {"investors": investors, "count": len(investors)}
+
+@router.post("/run")
+async def run_sourcing_agent(data: dict = None):
+    """Alias used by Agent Hub to trigger a full outbound sourcing scan."""
+    payload = data or {}
+    payload["source"] = payload.get("source", "all")
+    return await trigger_outbound_scan(payload)
 
 @router.get("/channels/stats")
 async def get_channel_stats():

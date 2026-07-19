@@ -3,15 +3,7 @@ import db
 
 router = APIRouter()
 
-@router.get("/")
-def list_founders():
-    return db.get_all_founders()
-
-@router.get("/{founder_id}")
-def get_founder(founder_id: str):
-    return db.get_founder(founder_id)
-
-# ── User Profile Routes ──
+# ── User Profile Routes (must come before /{founder_id}) ──
 @router.get("/profile/{email}")
 def get_user_profile(email: str):
     user = db.get_user_by_email(email)
@@ -21,7 +13,7 @@ def get_user_profile(email: str):
 
 @router.post("/onboard")
 def onboard_user(data: dict):
-    email = data.get("email")
+    email = data.get("email", "").strip().lower()
     name = data.get("name", "User")
     avatar_url = data.get("avatar_url", "")
     role = data.get("role", "investor")
@@ -31,13 +23,20 @@ def onboard_user(data: dict):
         
     user = db.upsert_user(email, name, avatar_url, role, onboarded=True)
     
-    # If founder, auto-provision a founder row associated with their email
     if role == "founder":
         existing_founders = [f for f in db.get_all_founders() if f.get("email") == email]
         if not existing_founders:
             db.insert_founder(name=name, email=email)
             
     return user
+
+@router.get("/")
+def list_founders():
+    return db.get_all_founders()
+
+@router.get("/{founder_id}")
+def get_founder(founder_id: str):
+    return db.get_founder(founder_id)
 
 @router.post("/founder-project")
 def update_founder_project(data: dict):

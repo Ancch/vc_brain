@@ -1,5 +1,6 @@
 "use client";
 import React, { useState } from "react";
+import { useSession } from "next-auth/react";
 import {
   User, Settings, Shield, TrendingUp, DollarSign, Globe,
   Tag, CheckCircle2, Edit3, Save, Building2, Target, Zap
@@ -28,18 +29,21 @@ const ALL_SECTORS = [
 const ALL_STAGES = ["Pre-Seed", "Seed", "Series A"];
 const ALL_GEOS = ["Global", "Asia", "Europe", "USA", "India", "Germany", "DACH"];
 
-const INITIAL_THESIS: ThesisConfig = {
-  fund_name: "Maschmeyer Group VC",
-  fund_size: "$100M",
-  check_size_min: 50,
-  check_size_max: 500,
-  sectors: ["AI Infrastructure", "Developer Tools", "Enterprise SaaS"],
-  stages: ["Pre-Seed", "Seed"],
-  geographies: ["Germany", "Europe"],
-  ownership_target: "10-15%",
-  risk_appetite: "balanced",
-  dealflow_target: 200,
-};
+function buildInitialThesis(userName?: string | null): ThesisConfig {
+  const label = userName?.trim() || "My Fund";
+  return {
+    fund_name: label.includes("Fund") ? label : `${label}'s Fund`,
+    fund_size: "Undeclared",
+    check_size_min: 50,
+    check_size_max: 500,
+    sectors: [],
+    stages: ["Pre-Seed", "Seed"],
+    geographies: ["Global"],
+    ownership_target: "10-15%",
+    risk_appetite: "balanced",
+    dealflow_target: 50,
+  };
+}
 
 function ToggleChip({
   label, active, onToggle
@@ -59,10 +63,19 @@ function ToggleChip({
 }
 
 export default function ProfileApp() {
-  const [thesis, setThesis] = useState<ThesisConfig>(INITIAL_THESIS);
+  const { data: session } = useSession();
+  const user = session?.user;
+  const initials = user?.name
+    ? user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+    : "??";
+  const [thesis, setThesis] = useState<ThesisConfig>(() => buildInitialThesis(user?.name));
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [activeTab, setActiveTab] = useState<"profile" | "thesis" | "stats">("profile");
+
+  React.useEffect(() => {
+    setThesis(buildInitialThesis(user?.name));
+  }, [user?.name, user?.email]);
 
   const toggleSector = (s: string) =>
     setThesis(t => ({
@@ -90,14 +103,14 @@ export default function ProfileApp() {
   };
 
   const STATS = [
-    { label: "Applications Reviewed", value: "48", color: "text-white" },
-    { label: "Deployed", value: "0", color: "text-green-400" },
-    { label: "In Diligence", value: "5", color: "text-amber-400" },
-    { label: "Watching", value: "8", color: "text-blue-400" },
-    { label: "Passed", value: "35", color: "text-white/40" },
-    { label: "Avg Time to Decision", value: "18h", color: "text-purple-400" },
-    { label: "Outreach Sent", value: "12", color: "text-sky-400" },
-    { label: "Reply Rate", value: "25%", color: "text-emerald-400" },
+    { label: "Applications Reviewed", value: "—", color: "text-white" },
+    { label: "Deployed", value: "—", color: "text-green-400" },
+    { label: "In Diligence", value: "—", color: "text-amber-400" },
+    { label: "Watching", value: "—", color: "text-blue-400" },
+    { label: "Passed", value: "—", color: "text-white/40" },
+    { label: "Avg Time to Decision", value: "—", color: "text-purple-400" },
+    { label: "Outreach Sent", value: "—", color: "text-sky-400" },
+    { label: "Reply Rate", value: "—", color: "text-emerald-400" },
   ];
 
   return (
@@ -145,12 +158,12 @@ export default function ProfileApp() {
             {/* Avatar card */}
             <div className="bg-gradient-to-br from-rose-500/10 to-purple-500/10 border border-white/8 rounded-2xl p-6 flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center text-2xl font-black text-white shrink-0">
-                SC
+                {initials}
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Sarah Chen</h3>
+                <h3 className="text-xl font-bold text-white">{user?.name || "Investor"}</h3>
                 <p className="text-sm text-white/50">Principal · {thesis.fund_name}</p>
-                <p className="text-xs text-white/30 mt-1">investor@conviction.vc</p>
+                <p className="text-xs text-white/30 mt-1">{user?.email || ""}</p>
               </div>
             </div>
 

@@ -63,7 +63,7 @@ export const StartMenu = () => {
         </div>
         
         <button 
-          onClick={() => signOut()}
+          onClick={() => signOut({ callbackUrl: "/", redirect: true })}
           className="p-2 hover:bg-white/10 rounded-lg transition-colors text-white/60 hover:text-red-400"
           title="Logout"
         >

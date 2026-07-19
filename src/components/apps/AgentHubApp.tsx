@@ -13,6 +13,8 @@ interface AgentLog {
   duration?: string;
 }
 
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 const AGENT_CONFIGS = [
   { id: "sourcing", name: "Sourcing Agent", icon: Search, color: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20", description: "Scrapes GitHub, ProductHunt, Devpost to discover founders" },
   { id: "screening", name: "Screening Agent", icon: Brain, color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20", description: "Runs 3-axis VC Brain score across all applications" },
@@ -21,41 +23,35 @@ const AGENT_CONFIGS = [
   { id: "memory", name: "Memory Layer", icon: Database, color: "text-cyan-400", bg: "bg-cyan-500/10", border: "border-cyan-500/20", description: "Persists founder scores, trust history, and pipeline state" },
 ];
 
-const INITIAL_LOGS: AgentLog[] = [
-  { id: "1", timestamp: "12:04:01", agent: "Sourcing Agent", action: "Scraped 3 new founders from ProductHunt", status: "success", duration: "2.3s" },
-  { id: "2", timestamp: "12:03:45", agent: "Screening Agent", action: "Scored application #A-2094 — Score: 82/100", status: "success", duration: "4.1s" },
-  { id: "3", timestamp: "12:03:22", agent: "Diligence Agent", action: "Fetching GitHub repos for Arjun Mehta", status: "running" },
-  { id: "4", timestamp: "12:03:10", agent: "Memory Layer", action: "Persisted trust score update for founder #F-0031", status: "success", duration: "0.1s" },
-  { id: "5", timestamp: "12:02:54", agent: "Memo Agent", action: "Generated memo for Flowbit AI — 11 sections", status: "success", duration: "12.4s" },
-  { id: "6", timestamp: "12:02:30", agent: "Sourcing Agent", action: "Webhook received from Devpost", status: "success", duration: "0.4s" },
-];
-
 export default function AgentHubApp() {
   const [logs, setLogs] = useState<AgentLog[]>([]);
   const [runningAgents, setRunningAgents] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<"agents" | "logs">("agents");
+  const [agentError, setAgentError] = useState<string | null>(null);
 
   const fetchRealLogs = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/applications/");
+      const res = await fetch(`${API}/api/applications/`);
       if (res.ok) {
         const apps = await res.json();
-        let allLogs: AgentLog[] = [];
+        const allLogs: AgentLog[] = [];
         for (const app of apps) {
           if (app.cot_log) {
             try {
               const parsed = typeof app.cot_log === "string" ? JSON.parse(app.cot_log) : app.cot_log;
-              parsed.forEach((l: any, i: number) => {
+              parsed.forEach((l: { ts?: string; agent?: string; action?: string; status?: string; detail?: string }, i: number) => {
                 allLogs.push({
                   id: `${app.id}-${i}`,
-                  timestamp: new Date(l.ts).toLocaleTimeString(),
-                  agent: l.agent,
-                  action: l.action,
+                  timestamp: new Date(l.ts || Date.now()).toLocaleTimeString(),
+                  agent: l.agent || "Agent",
+                  action: l.action || "",
                   status: l.status === "failed" ? "failed" : "success",
                   detail: l.detail,
                 });
               });
-            } catch (e) {}
+            } catch {
+              // skip malformed logs
+            }
           }
         }
         allLogs.sort((a, b) => new Date(`1970/01/01 ${b.timestamp}`).getTime() - new Date(`1970/01/01 ${a.timestamp}`).getTime());
@@ -74,10 +70,16 @@ export default function AgentHubApp() {
 
   const triggerAgent = async (agentId: string) => {
     setRunningAgents(prev => new Set(prev).add(agentId));
+    setAgentError(null);
     try {
-      if (agentId === "sourcing") {
-        await fetch("http://localhost:8000/api/sourcing/run", { method: "POST" }).catch(() => {});
+      const res = await fetch(`${API}/api/agents/run/${agentId}`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAgentError(data.detail || `Agent ${agentId} failed to start.`);
       }
+      await fetchRealLogs();
+    } catch {
+      setAgentError("Could not reach the backend. Run npm run dev:all to start the API.");
     } finally {
       setTimeout(() => {
         setRunningAgents(prev => {
@@ -85,19 +87,7 @@ export default function AgentHubApp() {
           next.delete(agentId);
           return next;
         });
-        const agent = AGENT_CONFIGS.find(a => a.id === agentId);
-        if (agent) {
-          const newLog: AgentLog = {
-            id: Date.now().toString(),
-            timestamp: new Date().toLocaleTimeString(),
-            agent: agent.name,
-            action: `Manual trigger completed`,
-            status: "success",
-            duration: `${(Math.random() * 8 + 1).toFixed(1)}s`,
-          };
-          setLogs(prev => [newLog, ...prev]);
-        }
-      }, 3000);
+      }, 2000);
     }
   };
 
@@ -111,11 +101,10 @@ export default function AgentHubApp() {
   };
 
   const successCount = logs.filter(l => l.status === "success").length;
-  const runningCount = logs.filter(l => l.status === "running").length;
+  const runningCount = runningAgents.size;
 
   return (
     <div className="absolute inset-0 flex flex-col bg-[#08090c] text-white overflow-hidden">
-      {/* Header */}
       <div className="p-5 border-b border-white/5 shrink-0">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold flex items-center gap-2">
@@ -129,7 +118,11 @@ export default function AgentHubApp() {
             </div>
           </div>
         </div>
-        {/* Live stats */}
+        {agentError && (
+          <div className="mb-3 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            {agentError}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-white/5 rounded-lg p-2.5 text-center">
             <p className="text-lg font-bold text-green-400">{successCount}</p>
@@ -146,7 +139,6 @@ export default function AgentHubApp() {
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="flex gap-1 px-5 pt-4 shrink-0">
         {(["agents", "logs"] as const).map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-1.5 rounded-lg text-sm capitalize transition-colors ${activeTab === tab ? "bg-cyan-500/20 border border-cyan-500/30 text-cyan-400" : "text-white/40 hover:text-white/60"}`}>
@@ -190,10 +182,13 @@ export default function AgentHubApp() {
                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
                  Live Agentic Traceability Feed (Chain of Thought)
                </div>
+               <button onClick={fetchRealLogs} className="text-xs text-white/40 hover:text-white/70 flex items-center gap-1">
+                 <RefreshCw size={12} /> Refresh
+               </button>
             </div>
             {logs.length === 0 && (
               <div className="text-center text-xs text-white/40 py-10 border border-dashed border-white/10 rounded-xl">
-                No pipeline traces found. Upload a pitch deck to trigger the AI agents.
+                No pipeline traces found. Upload a pitch deck or run the Sourcing Agent to trigger the AI pipeline.
               </div>
             )}
             {logs.map(log => (

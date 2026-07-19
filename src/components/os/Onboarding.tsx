@@ -21,7 +21,7 @@ export const Onboarding = ({ onComplete }: OnboardingProps) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: session.user.email,
+          email: session.user.email.trim().toLowerCase(),
           name: session.user.name || "User",
           avatar_url: session.user.image || "",
           role: role
